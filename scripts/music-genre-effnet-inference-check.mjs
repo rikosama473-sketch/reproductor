@@ -5,6 +5,7 @@ import {
   averageEffnetPatchScores,
   averageEffnetSegments,
   readEffnetPredictionTensor,
+  resolveEffnetSessionBindings,
   validateEffnetModelMetadata
 } from "../tools/genre-benchmark/effnet-inference.mjs";
 
@@ -43,7 +44,10 @@ for (let patch = 0; patch < 3; patch++) {
 }
 const tensorScores = readEffnetPredictionTensor({ dims: [3, 400], data: tensorData }, 3, 400);
 assert.equal(tensorScores.length, 1200);
-assert.deepEqual(averageEffnetPatchScores(tensorScores, 3).slice(0, 4), [0.001, 0.002, 0.003, 0.004]);
+const averagedPatchScores = averageEffnetPatchScores(tensorScores, 3).slice(0, 4);
+[0.001, 0.002, 0.003, 0.004].forEach((expected, index) => {
+  assert.ok(Math.abs(averagedPatchScores[index] - expected) < 1e-8);
+});
 
 const segmentMean = averageEffnetSegments([
   new Array(400).fill(0.2),
@@ -60,4 +64,27 @@ assert.throws(() => averageEffnetPatchScores(new Float32Array([0.1, 0.2]), 1), /
 
 console.log("EffNet inference checks passed: 400-label metadata, ONNX tensor shape, bounded sigmoid scores and explicit patch/segment aggregation.");
 
+
+
+
+const sessionBindings = resolveEffnetSessionBindings({
+  inputNames: ["melspectrogram"],
+  inputMetadata: [{ name: "melspectrogram", isTensor: true, type: "float32", shape: ["batch", 128, 96] }],
+  outputNames: ["PartitionedCall:0", "PartitionedCall:1"],
+  outputMetadata: [
+    { name: "PartitionedCall:0", isTensor: true, type: "float32", shape: ["batch", 400] },
+    { name: "PartitionedCall:1", isTensor: true, type: "float32", shape: ["batch", 1280] }
+  ]
+});
+assert.equal(sessionBindings.inputName, "melspectrogram",
+  "Resolve the actual ONNX input alias rather than assuming the TensorFlow signature alias.");
+assert.equal(sessionBindings.predictionsOutputName, "PartitionedCall:0");
+assert.equal(sessionBindings.embeddingsOutputName, "PartitionedCall:1");
+assert.deepEqual(sessionBindings.inputShape, ["batch", 128, 96]);
+assert.deepEqual(sessionBindings.predictionsShape, ["batch", 400]);
+
+assert.throws(() => resolveEffnetSessionBindings({
+  inputMetadata: [{ name: "bad", isTensor: true, type: "float32", shape: ["batch", 128, 64] }],
+  outputMetadata: [{ name: "out", isTensor: true, type: "float32", shape: ["batch", 400] }]
+}), /exactamente una entrada/);
 

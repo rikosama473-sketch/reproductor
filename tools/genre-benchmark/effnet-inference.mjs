@@ -117,3 +117,55 @@ export function averageEffnetSegments(segmentScores, labelCount = EFFNET_EXPECTE
   }
   return averaged.map(score => score / segmentScores.length);
 }
+
+
+/**
+ * Resolve the actual graph node names from ONNX Runtime metadata. Essentia's
+ * JSON uses the TensorFlow signature name, while an exported ONNX graph may
+ * expose a different input alias (for example, "melspectrogram").
+ */
+export function resolveEffnetSessionBindings(session) {
+  const inputMetadata = Array.isArray(session?.inputMetadata) ? session.inputMetadata : [];
+  const outputMetadata = Array.isArray(session?.outputMetadata) ? session.outputMetadata : [];
+  const inputCandidates = inputMetadata.filter(item =>
+    item?.isTensor !== false &&
+    Array.isArray(item?.shape) &&
+    item.shape.length === 3 &&
+    item.shape[1] === EFFNET_INPUT_FRAME_COUNT &&
+    item.shape[2] === EFFNET_INPUT_MEL_BANDS
+  );
+  const predictionCandidates = outputMetadata.filter(item =>
+    item?.isTensor !== false &&
+    Array.isArray(item?.shape) &&
+    item.shape.length === 2 &&
+    item.shape[1] === EFFNET_EXPECTED_LABEL_COUNT
+  );
+  const embeddingCandidates = outputMetadata.filter(item =>
+    item?.isTensor !== false &&
+    Array.isArray(item?.shape) &&
+    item.shape.length === 2 &&
+    item.shape[1] === 1280
+  );
+
+  if (inputCandidates.length !== 1 || !inputCandidates[0].name) {
+    throw new Error(
+      "El ONNX debe exponer exactamente una entrada tensor con forma [n,128,96]. " +
+      "Entradas reales: " + JSON.stringify(inputMetadata) + "."
+    );
+  }
+  if (predictionCandidates.length !== 1 || !predictionCandidates[0].name) {
+    throw new Error(
+      "El ONNX debe exponer exactamente una salida tensor con forma [n,400]. " +
+      "Salidas reales: " + JSON.stringify(outputMetadata) + "."
+    );
+  }
+
+  return {
+    inputName: inputCandidates[0].name,
+    predictionsOutputName: predictionCandidates[0].name,
+    embeddingsOutputName: embeddingCandidates.length === 1 ? embeddingCandidates[0].name : null,
+    inputShape: [...inputCandidates[0].shape],
+    predictionsShape: [...predictionCandidates[0].shape],
+    outputNames: outputMetadata.map(item => item?.name).filter(Boolean)
+  };
+}

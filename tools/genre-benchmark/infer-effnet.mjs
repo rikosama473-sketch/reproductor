@@ -21,6 +21,7 @@ import {
   averageEffnetPatchScores,
   averageEffnetSegments,
   readEffnetPredictionTensor,
+  resolveEffnetSessionBindings,
   validateEffnetModelMetadata
 } from "./effnet-inference.mjs";
 import { preprocessEffnetAudio } from "./effnet-preprocess.mjs";
@@ -146,21 +147,8 @@ function assertInsideRoot(root, candidate) {
   }
 }
 
-function validateSessionNames(session, inputName, predictionsOutputName, embeddingsOutputName) {
-  const inputNames = session.inputNames;
-  const outputNames = session.outputNames;
-  if (!Array.isArray(inputNames) || !inputNames.includes(inputName)) {
-    throw new Error("El ONNX no contiene la entrada declarada por la metadata. Entradas reales: " +
-      JSON.stringify(inputNames) + ".");
-  }
-  if (!Array.isArray(outputNames) || !outputNames.includes(predictionsOutputName)) {
-    throw new Error("El ONNX no contiene la salida predictions declarada por la metadata. Salidas reales: " +
-      JSON.stringify(outputNames) + ".");
-  }
-  if (embeddingsOutputName && !outputNames.includes(embeddingsOutputName)) {
-    throw new Error("El ONNX no contiene la salida embeddings declarada por la metadata: " +
-      embeddingsOutputName + ".");
-  }
+function validateSessionNames(session) {
+  return resolveEffnetSessionBindings(session);
 }
 
 async function run() {
@@ -222,12 +210,7 @@ async function run() {
     executionMode: "sequential"
   });
   const modelLoadMs = performance.now() - modelLoadStart;
-  validateSessionNames(
-    session,
-    parsedMetadata.inputName,
-    parsedMetadata.predictionsOutputName,
-    parsedMetadata.embeddingsOutputName
-  );
+  const sessionBindings = validateSessionNames(session);
 
   const trackResults = [];
   const trackInferenceTimes = [];
@@ -274,10 +257,10 @@ async function run() {
         const inputTensor = new ort.Tensor("float32", prepared.data, prepared.dims);
         const inferenceStart = performance.now();
         const outputs = await session.run({
-          [parsedMetadata.inputName]: inputTensor
+          [sessionBindings.inputName]: inputTensor
         });
         inferenceMs += performance.now() - inferenceStart;
-        const predictionTensor = outputs?.[parsedMetadata.predictionsOutputName];
+        const predictionTensor = outputs?.[sessionBindings.predictionsOutputName];
         const flatScores = readEffnetPredictionTensor(predictionTensor, prepared.patchCount, labels.length);
         segmentScores.push(averageEffnetPatchScores(flatScores, prepared.patchCount, labels.length));
         trackPatchCount += prepared.patchCount;
@@ -328,9 +311,11 @@ async function run() {
       quantization: "as-supplied",
       sourceMetadata: metadata.link || null,
       modelFileBytes: modelFile.sizeBytes,
-      inputName: parsedMetadata.inputName,
-      predictionsOutputName: parsedMetadata.predictionsOutputName,
-      embeddingsOutputName: parsedMetadata.embeddingsOutputName
+      metadataInputName: parsedMetadata.inputName,
+      metadataPredictionsOutputName: parsedMetadata.predictionsOutputName,
+      actualInputName: sessionBindings.inputName,
+      actualPredictionsOutputName: sessionBindings.predictionsOutputName,
+      actualEmbeddingsOutputName: sessionBindings.embeddingsOutputName
     },
     inference: {
       executionProvider: "cpu",

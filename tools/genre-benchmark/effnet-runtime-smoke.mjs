@@ -6,6 +6,7 @@ import * as ort from "onnxruntime-node";
 import {
   EFFNET_EXPECTED_LABEL_COUNT,
   readEffnetPredictionTensor,
+  resolveEffnetSessionBindings,
   validateEffnetModelMetadata
 } from "./effnet-inference.mjs";
 import { preprocessEffnetAudio, EFFNET_SAMPLE_RATE } from "./effnet-preprocess.mjs";
@@ -82,17 +83,7 @@ async function run() {
   const modelLoadMs = performance.now() - loadStart;
 
   try {
-    if (!session.inputNames?.includes(parsed.inputName)) {
-      throw new Error("Real ONNX inputs do not match official metadata: " + JSON.stringify(session.inputNames));
-    }
-    if (!session.outputNames?.includes(parsed.predictionsOutputName)) {
-      throw new Error("Real ONNX predictions output does not match official metadata: " +
-        JSON.stringify(session.outputNames));
-    }
-    if (parsed.embeddingsOutputName && !session.outputNames.includes(parsed.embeddingsOutputName)) {
-      throw new Error("Real ONNX embeddings output does not match official metadata: " +
-        JSON.stringify(session.outputNames));
-    }
+    const sessionBindings = resolveEffnetSessionBindings(session);
 
     const samples = new Float32Array(EFFNET_SAMPLE_RATE * 3);
     for (let index = 0; index < samples.length; index++) {
@@ -109,15 +100,15 @@ async function run() {
     const inputTensor = new ort.Tensor("float32", prepared.data, prepared.dims);
     const inferenceStart = performance.now();
     const outputs = await session.run({
-      [parsed.inputName]: inputTensor
+      [sessionBindings.inputName]: inputTensor
     });
     const inferenceMs = performance.now() - inferenceStart;
-    const predictionTensor = outputs?.[parsed.predictionsOutputName];
+    const predictionTensor = outputs?.[sessionBindings.predictionsOutputName];
     const scores = readEffnetPredictionTensor(predictionTensor, 1, EFFNET_EXPECTED_LABEL_COUNT);
 
     console.log("EffNet ONNX runtime smoke test passed.");
     console.log("Model: " + metadata.name + " (" + parsed.labels.length + " labels).");
-    console.log("Input/output: [1,128,96] -> [1,400].");
+    console.log("Input/output: " + sessionBindings.inputName + " " + JSON.stringify(sessionBindings.inputShape) + " -> " + sessionBindings.predictionsOutputName + " " + JSON.stringify(sessionBindings.predictionsShape) + ".");
     console.log("CPU threads: intra-op=2, inter-op=1.");
     console.log("Model load: " + modelLoadMs.toFixed(2) + " ms.");
     console.log("One synthetic patch inference: " + inferenceMs.toFixed(2) + " ms.");
