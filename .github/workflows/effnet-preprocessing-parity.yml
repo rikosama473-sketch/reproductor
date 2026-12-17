@@ -1,0 +1,86 @@
+name: EffNet preprocessing parity against Essentia
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/genre-benchmark/effnet-preprocess.mjs"
+      - "tools/genre-benchmark/effnet-reference.mjs"
+      - "tools/genre-benchmark/compare-effnet-reference.mjs"
+      - "tools/genre-benchmark/export-essentia-reference.py"
+      - "scripts/create-effnet-reference-fixtures.py"
+      - "scripts/music-genre-effnet-preprocess-check.mjs"
+      - ".github/workflows/effnet-preprocessing-parity.yml"
+  pull_request:
+    paths:
+      - "tools/genre-benchmark/effnet-preprocess.mjs"
+      - "tools/genre-benchmark/effnet-reference.mjs"
+      - "tools/genre-benchmark/compare-effnet-reference.mjs"
+      - "tools/genre-benchmark/export-essentia-reference.py"
+      - "scripts/create-effnet-reference-fixtures.py"
+      - "scripts/music-genre-effnet-preprocess-check.mjs"
+      - ".github/workflows/effnet-preprocessing-parity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Python with the available Essentia wheel
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install the pinned Essentia reference runtime
+        run: python -m pip install --only-binary=:all: "essentia==2.1b6.dev1438"
+
+      - name: Verify the standard Essentia reference algorithm
+        run: |
+          python - <<'PY'
+          import essentia
+          import essentia.standard as es
+          if not hasattr(es, "TensorflowInputMusiCNN"):
+              raise SystemExit("The selected Essentia wheel does not expose standard TensorflowInputMusiCNN.")
+          print("Essentia:", getattr(essentia, "__version__", "unknown"))
+          print("TensorflowInputMusiCNN: available in standard mode")
+          PY
+
+      - name: Generate deterministic audio fixtures
+        run: python scripts/create-effnet-reference-fixtures.py --output-dir "$RUNNER_TEMP/effnet-reference"
+
+      - name: Export Essentia features and compare all mel values
+        run: |
+          set -euo pipefail
+          fixture_dir="$RUNNER_TEMP/effnet-reference"
+          for audio in "$fixture_dir"/*.wav; do
+            name="$(basename "$audio" .wav)"
+            reference="$fixture_dir/$name.essentia.json"
+            report="$fixture_dir/$name.comparison.json"
+            echo "::group::Essentia parity: $name"
+            python tools/genre-benchmark/export-essentia-reference.py --audio "$audio" --output "$reference"
+            node tools/genre-benchmark/compare-effnet-reference.mjs --audio "$audio" --reference "$reference" --output "$report" --atol 0.001 --rtol 0.001
+            echo "::endgroup::"
+          done
+
+      - name: Verify centered-frame regression tests
+        run: node scripts/music-genre-effnet-preprocess-check.mjs
+
+      - name: Upload numeric comparison reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: effnet-essentia-parity-${{ github.run_number }}
+          path: ${{ runner.temp }}/effnet-reference/*.comparison.json
+          if-no-files-found: error
+          retention-days: 30

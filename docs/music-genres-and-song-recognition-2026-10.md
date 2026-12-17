@@ -170,3 +170,18 @@ Referencias técnicas actuales:
 - FrameGenerator: https://essentia.upf.edu/reference/std_FrameGenerator.html
 - FrameCutter estándar: https://essentia.upf.edu/reference/std_FrameCutter.html
 - FrameCutter streaming: https://essentia.upf.edu/reference/streaming_FrameCutter.html
+
+
+## Corrección del conteo centrado y comparación real automatizada (17 de diciembre de 2026)
+
+La lectura del FrameCutter estándar de Essentia y la documentación de FrameGenerator mostró que la fórmula anterior `floor(N / hop) + 1` omitía un frame para duraciones cuyo número de saltos no era entero. El último frame se conserva cuando su centro llega o supera el final, siempre que su inicio siga dentro de la señal. El conteo correcto para una señal no vacía es `ceil(N / 256) + 1`; ejemplos: 1 s = 64 frames, 3 s = 189 frames y 12 s = 751 frames. Se corrigieron el preprocesador y las pruebas.
+
+Se agregó un workflow dedicado que instala solo en el runner Linux la rueda binaria fijada de Essentia 2.1b6.dev1438, genera WAV PCM16 sintéticos reproducibles y compara los 96 valores por frame contra TensorflowInputMusiCNN usando el comparador ya integrado. Los informes quedan como artefactos temporales. No se incluyen EffNet ONNX, pesos, canciones comerciales ni la biblioteca Essentia en Ritmo.
+
+La ejecución de este workflow será la primera prueba **numérica real contra Essentia**. Las pruebas sintéticas previas del comparador no se consideran equivalencia. Aun cuando esta comparación pase, solo demuestra equivalencia del extractor para las señales de prueba y la tolerancia declarada; no demuestra precisión de género ni sustituye un benchmark musical con etiquetas verificadas.
+
+Referencias técnicas:
+- FrameCutter estándar: https://essentia.upf.edu/reference/std_FrameCutter.html
+- FrameGenerator: https://essentia.upf.edu/reference/std_FrameGenerator.html
+- Implementación estándar de FrameCutter: https://github.com/MTG/essentia/blob/33108c70929684ed14091dfb671a30264cf8bb84/src/algorithms/standard/framecutter.cpp
+- Paquete Essentia fijado para CI: https://pypi.org/project/essentia/2.1b6.dev1438/

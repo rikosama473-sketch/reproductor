@@ -123,23 +123,23 @@ No trates los scores sigmoid como probabilidades calibradas. mAP no usa un umbra
 
 ## Preprocesamiento local candidato para Discogs-EffNet
 
-Se añadió un preprocesador de desarrollo, sin dependencia de Essentia y sin incluir el modelo. Recibe muestras **mono Float32/Float64 ya remuestreadas a 16 kHz** y produce un tensor ONNX de forma \`[patches, 128, 96]\`.
+Se añadió un preprocesador de desarrollo, sin dependencia de Essentia y sin incluir el modelo. Recibe muestras **mono Float32/Float64 ya remuestreadas a 16 kHz** y produce un tensor ONNX de forma `[patches, 128, 96]`.
 
 La configuración implementada es:
 - frames centrados de 512 muestras, salto 256 y padding cero en los bordes; conserva el último frame cuando su inicio queda dentro de la señal, incluso si su centro cae justo en el final;
 - ventana Hann simétrica sin normalización;
 - espectro de potencia;
 - 96 bandas con centros espaciados en escala Slaney, filtros triangulares lineales normalizados por su área;
-- compresión \`log10(1 + 10000 × energía)\`;
+- compresión `log10(1 + 10000 × energía)`;
 - parches de 128 frames con salto 62; los frames finales que no forman un parche completo se descartan, igual que el modo predeterminado documentado.
 
 Comprobación local:
 
-\`\`\`powershell
+```powershell
 node scripts/music-genre-effnet-preprocess-check.mjs
-\`\`\`
+```
 
-La prueba confirma dimensiones, conteo de frames/parches, silencio, valores finitos y errores de entrada. **No demuestra todavía equivalencia numérica con Essentia**: antes de conectar el ONNX debemos comparar los 96 valores de varios frames reales contra \`TensorflowInputMusiCNN\` de referencia, con tolerancia declarada (la discusión de MTG sugiere 1e-3 para una reproducción con Librosa). Tampoco se ha probado inferencia ONNX ni precisión musical.
+La prueba confirma dimensiones, conteo de frames/parches, silencio, valores finitos y errores de entrada. **No demuestra todavía equivalencia numérica con Essentia**: antes de conectar el ONNX debemos comparar los 96 valores de varios frames reales contra `TensorflowInputMusiCNN` de referencia, con tolerancia declarada (la discusión de MTG sugiere 1e-3 para una reproducción con Librosa). Tampoco se ha probado inferencia ONNX ni precisión musical.
 
 
 ## Comparación numérica contra Essentia (sin integrar el modelo)
@@ -150,11 +150,11 @@ El prototipo EffNet ahora incluye una prueba de paridad para comparar los 96 val
 
 Prepara una copia **PCM16, mono y exactamente a 16 kHz**. No uses un WAV estéreo ni dependas de que cada herramienta remuestree de forma distinta: el comparador exige el mismo archivo binario y verifica su SHA-256.
 
-En un entorno Python donde esté disponible el algoritmo essentia.standard.TensorflowInputMusiCNN (distribución Essentia con soporte TensorFlow), ejecuta:
+En un entorno Python con NumPy y el paquete Essentia que exponga el algoritmo estándar TensorflowInputMusiCNN, ejecuta:
 
-\`\`\`powershell
+```powershell
 python tools/genre-benchmark/export-essentia-reference.py --audio "D:/Ritmo-EffNet-Test/tone-16k-mono.wav" --output "D:/Ritmo-EffNet-Test/tone-essentia.json"
-\`\`\`
+```
 
 El exportador usa el FrameGenerator estándar de Essentia con frameSize=512, hopSize=256, startFromZero=False y padding de frames incompletos, y aplica TensorflowInputMusiCNN a cada frame. El JSON guarda la versión de Essentia, configuración, frames de 96 bandas y hash del WAV; no guarda audio ni rutas locales.
 
@@ -162,9 +162,9 @@ El exportador usa el FrameGenerator estándar de Essentia con frameSize=512, hop
 
 Desde la raíz del repositorio:
 
-\`\`\`powershell
+```powershell
 node tools/genre-benchmark/compare-effnet-reference.mjs --audio "D:/Ritmo-EffNet-Test/tone-16k-mono.wav" --reference "D:/Ritmo-EffNet-Test/tone-essentia.json" --atol 0.001 --rtol 0.001
-\`\`\`
+```
 
 El programa genera tone-essentia.json.comparison.json (no sobrescribe archivos existentes) y muestra:
 - cantidad de frames y valores comparados;
@@ -179,15 +179,23 @@ El exportador usa el modo estándar FrameGenerator/TensorflowInputMusiCNN; no es
 
 ### 3. Verificación automática del comparador
 
-\`\`\`powershell
+```powershell
 node scripts/music-genre-effnet-reference-check.mjs
-\`\`\`
+```
 
 O desde el paquete del benchmark:
 
-\`\`\`powershell
+```powershell
 npm --prefix tools/genre-benchmark run check:effnet-reference
-\`\`\`
+```
 
 La prueba usa matrices sintéticas para verificar el esquema, la forma de los frames, tolerancias absolutas/relativas, MAE/RMSE, correlación y tratamiento de diferencias de tamaño. **No simula datos Essentia ni marca la paridad real como aprobada.**
+
+
+
+### Comparación automática real en GitHub Actions
+
+El workflow `.github/workflows/effnet-preprocessing-parity.yml` instala una rueda binaria fijada de Essentia en un runner temporal, genera tres WAV PCM16 sintéticos (silencio, tono + barrido y ruido seudoaleatorio) y compara cada vector mel de 96 bandas con el preprocesador JS. No descarga el modelo EffNet, no usa pistas comerciales, no empaqueta Essentia y conserva solo informes numéricos como artefactos de 30 días.
+
+El workflow instala Essentia 2.1b6.dev1438 únicamente en CI. La biblioteca no se incorpora al binario ni al instalador de Ritmo; los archivos de la aplicación no dependen de ella. La comparación sintética valida el cálculo de características, no la precisión del clasificador musical.
 

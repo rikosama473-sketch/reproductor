@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export TensorflowInputMusiCNN reference frames from an exact mono PCM16/16 kHz WAV.
 
-Requires an Essentia build exposing TensorflowInputMusiCNN plus NumPy.
+Requires the Essentia Python package exposing the standard TensorflowInputMusiCNN algorithm plus NumPy.
 Audio is read locally and never uploaded.
 """
 import argparse
@@ -74,8 +74,7 @@ def main():
         frameSize=CONFIG["frameSize"],
         hopSize=CONFIG["hopSize"],
         startFromZero=CONFIG["startFromZero"],
-        validFrameThresholdRatio=CONFIG["validFrameThresholdRatio"],
-        lastFrameToEndOfFile=False
+        validFrameThresholdRatio=CONFIG["validFrameThresholdRatio"]
     )
     for frame in frame_generator:
         bands = np.asarray(extractor(frame).bands, dtype=np.float32)

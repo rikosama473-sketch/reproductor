@@ -164,10 +164,10 @@ export function extractMusiCNNMelFrames(samples) {
   validateSamples(samples);
   if (samples.length === 0) return [];
 
-  // Essentia's default FrameCutter starts with a frame centered at sample 0,
-  // advances 256 samples, and retains the final frame whose start is still
-  // inside the signal, even when that frame's center reaches/passes its end.
-  const frameCount = Math.floor(samples.length / MUSICNN_HOP_SIZE) + 1;
+  // Essentia's standard FrameCutter starts at center 0 and keeps frames until
+  // the final center reaches or passes the signal end. For non-integral hop
+  // counts this means one more frame than floor(N / hop) + 1.
+  const frameCount = Math.ceil(samples.length / MUSICNN_HOP_SIZE) + 1;
   const frames = new Array(frameCount);
   for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
     const center = frameIndex * MUSICNN_HOP_SIZE;
