@@ -192,7 +192,7 @@ Referencias técnicas:
 Se añadió un adaptador de laboratorio en \`tools/genre-benchmark/infer-effnet.mjs\`, sin cambiar \`src/music-genre-classifier.js\` ni el flujo normal del reproductor.
 
 - Usa la metadata Discogs-EffNet para validar las 400 etiquetas exactas, la entrada float \`[n,128,96]\` y la salida sigmoid de 400 scores.
-- Utiliza el backend ONNX de Transformers.js ya incluido en las dependencias del benchmark. Se fuerza CPU, dos hilos intra-op, un hilo inter-op y ejecución secuencial.
+- Utiliza `onnxruntime-node` 1.21.0 fijado como dependencia de desarrollo del benchmark. Se fuerza CPU, dos hilos intra-op, un hilo inter-op y ejecución secuencial.
 - Recibe rutas locales explícitas para el ONNX, la metadata y un manifiesto de WAV autorizados. No descarga pesos ni envía canciones a ningún servidor.
 - Reutiliza la extracción local de audio del benchmark, el preprocesador con paridad numérica Essentia y la agregación explícita: media por parches dentro de cada segmento y media con igual peso entre segmentos.
 - Emite todos los 400 scores por pista en el esquema que consume \`evaluate-multilabel.mjs\`, junto con SHA-256 del modelo, latencia, preprocesamiento, patch count y RSS observado.
@@ -202,3 +202,6 @@ Se añadió además un smoke test del ONNX oficial en un runner temporal: descar
 La prueba unitaria de inferencia valida metadata, dimensiones de salida, scores sigmoid y política de promediado con arrays sintéticos. **No equivale a medir accuracy musical.** No se ha empaquetado el modelo ni Essentia; la licencia CC BY-NC-SA 4.0 para pesos sigue pendiente de resolver para cualquier distribución. Falta ejecutar el adaptador con una colección de canciones autorizadas, etiquetas humanas y splits validation/test separados por artista.
 
 Referencia oficial de metadata: https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bsdynamic-1.json
+
+
+La ejecución ONNX local del adaptador usa `onnxruntime-node` 1.21.0, solo dentro de `tools/genre-benchmark`; no se incorpora a la app ni al instalador.

@@ -233,3 +233,6 @@ El output conserva el split validation/test, SHA-256 del ONNX (como revision), r
 
 **Límites actuales:** la inferencia es un adaptador de laboratorio y no está conectada al reproductor. La licencia CC BY-NC-SA 4.0 del modelo sigue requiriendo autorización/compatibilidad con el uso real de Ritmo. No copies el ONNX a la app ni al instalador sin resolverlo. La prueba unitaria del adaptador valida la metadata y agregación sintética, no mide la exactitud musical; esa medición requiere una colección autorizada con etiquetas humanas de validation/test.
 
+
+
+El adaptador ONNX usa `onnxruntime-node` 1.21.0 como dependencia de desarrollo fijada; no añade el runtime nativo al paquete de la aplicación Ritmo.

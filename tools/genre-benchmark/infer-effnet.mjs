@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { env } from "@huggingface/transformers";
+import * as ort from "onnxruntime-node";
 import {
   AUDIO_GENRE_ANALYSIS_SECONDS,
   AUDIO_GENRE_MAX_SEGMENTS,
@@ -205,12 +205,9 @@ async function run() {
 
   const modelBytes = await readFile(modelFile.path);
   const modelSha256 = createHash("sha256").update(modelBytes).digest("hex");
-  const runtimeBackend = env?.backends?.onnx;
-  if (!runtimeBackend ||
-      typeof runtimeBackend.createInferenceSession !== "function" ||
-      typeof runtimeBackend.runInferenceSession !== "function" ||
-      typeof runtimeBackend.Tensor !== "function") {
-    throw new Error("La versión instalada de Transformers.js no expone el backend ONNX esperado (Tensor/createInferenceSession/runInferenceSession).");
+  if (!ort.InferenceSession || typeof ort.InferenceSession.create !== "function" ||
+      typeof ort.Tensor !== "function") {
+    throw new Error("onnxruntime-node no expone InferenceSession.create y Tensor como se esperaba.");
   }
 
   console.log("Dataset: " + manifest.datasetName + " (" + manifest.split + "), " + audioItems.length + " pistas.");
@@ -218,7 +215,7 @@ async function run() {
   console.log("Audio local; runtime ONNX CPU, dos hilos intra-op y uno inter-op. No se envían canciones.");
 
   const modelLoadStart = performance.now();
-  const session = await runtimeBackend.createInferenceSession(modelFile.path, {
+  const session = await ort.InferenceSession.create(modelFile.path, {
     executionProviders: ["cpu"],
     intraOpNumThreads: 2,
     interOpNumThreads: 1,
@@ -274,9 +271,9 @@ async function run() {
           throw new Error("El preprocesador devolvió una forma ONNX inesperada.");
         }
 
-        const inputTensor = new runtimeBackend.Tensor("float32", prepared.data, prepared.dims);
+        const inputTensor = new ort.Tensor("float32", prepared.data, prepared.dims);
         const inferenceStart = performance.now();
-        const outputs = await runtimeBackend.runInferenceSession(session, {
+        const outputs = await session.run({
           [parsedMetadata.inputName]: inputTensor
         });
         inferenceMs += performance.now() - inferenceStart;
@@ -327,7 +324,7 @@ async function run() {
     model: {
       id: metadata.name,
       revision: modelSha256,
-      runtime: "@huggingface/transformers " + (env.version || "unknown"),
+      runtime: "onnxruntime-node 1.21.0",
       quantization: "as-supplied",
       sourceMetadata: metadata.link || null,
       modelFileBytes: modelFile.sizeBytes,

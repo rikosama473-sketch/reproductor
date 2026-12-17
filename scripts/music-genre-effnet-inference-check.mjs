@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { env } from "@huggingface/transformers";
+
 import {
   EFFNET_EXPECTED_LABEL_COUNT,
   averageEffnetPatchScores,
@@ -60,12 +60,4 @@ assert.throws(() => averageEffnetPatchScores(new Float32Array([0.1, 0.2]), 1), /
 
 console.log("EffNet inference checks passed: 400-label metadata, ONNX tensor shape, bounded sigmoid scores and explicit patch/segment aggregation.");
 
-
-const onnxBackend = env?.backends?.onnx;
-assert.equal(typeof onnxBackend?.createInferenceSession, "function",
-  "The pinned Transformers.js runtime must expose ONNX session creation.");
-assert.equal(typeof onnxBackend?.runInferenceSession, "function",
-  "The pinned Transformers.js runtime must expose ONNX inference.");
-assert.equal(typeof onnxBackend?.Tensor, "function",
-  "The inference adapter must use the Tensor class from the selected ONNX runtime.");
 

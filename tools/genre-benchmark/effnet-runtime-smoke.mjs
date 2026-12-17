@@ -2,7 +2,7 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { env } from "@huggingface/transformers";
+import * as ort from "onnxruntime-node";
 import {
   EFFNET_EXPECTED_LABEL_COUNT,
   readEffnetPredictionTensor,
@@ -67,16 +67,13 @@ async function run() {
   const parsed = validateEffnetModelMetadata(metadata);
   if (parsed.errors.length) throw new Error("Invalid model metadata:\n- " + parsed.errors.join("\n- "));
 
-  const backend = env?.backends?.onnx;
-  if (!backend ||
-      typeof backend.createInferenceSession !== "function" ||
-      typeof backend.runInferenceSession !== "function" ||
-      typeof backend.Tensor !== "function") {
-    throw new Error("The installed Transformers.js backend does not expose the required ONNX session API.");
+  if (!ort.InferenceSession || typeof ort.InferenceSession.create !== "function" ||
+      typeof ort.Tensor !== "function") {
+    throw new Error("onnxruntime-node does not expose InferenceSession.create and Tensor.");
   }
 
   const loadStart = performance.now();
-  const session = await backend.createInferenceSession(modelPath, {
+  const session = await ort.InferenceSession.create(modelPath, {
     executionProviders: ["cpu"],
     intraOpNumThreads: 2,
     interOpNumThreads: 1,
@@ -109,9 +106,9 @@ async function run() {
       throw new Error("Synthetic audio did not produce exactly one [1,128,96] patch.");
     }
 
-    const inputTensor = new backend.Tensor("float32", prepared.data, prepared.dims);
+    const inputTensor = new ort.Tensor("float32", prepared.data, prepared.dims);
     const inferenceStart = performance.now();
-    const outputs = await backend.runInferenceSession(session, {
+    const outputs = await session.run({
       [parsed.inputName]: inputTensor
     });
     const inferenceMs = performance.now() - inferenceStart;

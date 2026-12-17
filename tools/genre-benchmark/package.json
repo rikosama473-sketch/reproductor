@@ -18,7 +18,8 @@
     "smoke:effnet-runtime": "node effnet-runtime-smoke.mjs"
   },
   "dependencies": {
-    "@huggingface/transformers": "3.7.2"
+    "@huggingface/transformers": "3.7.2",
+    "onnxruntime-node": "1.21.0"
   },
   "description": "Development-only local genre and EffNet benchmark tools"
 }
