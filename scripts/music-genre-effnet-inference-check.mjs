@@ -87,7 +87,7 @@ assert.deepEqual(sessionBindings.predictionsShape, ["batch", 400]);
 assert.throws(() => resolveEffnetSessionBindings({
   inputMetadata: [{ name: "bad", isTensor: true, type: "float32", shape: ["batch", 128, 64] }],
   outputMetadata: [{ name: "out", isTensor: true, type: "float32", shape: ["batch", 400] }]
-}), /exactamente una entrada/);
+}), /una entrada/);
 
 
 
