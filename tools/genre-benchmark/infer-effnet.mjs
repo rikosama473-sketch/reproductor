@@ -20,6 +20,7 @@ import {
   EFFNET_INPUT_MEL_BANDS,
   averageEffnetPatchScores,
   averageEffnetSegments,
+  findEffnetPredictionOutput,
   readEffnetPredictionTensor,
   resolveEffnetSessionBindings,
   validateEffnetModelMetadata
@@ -213,6 +214,7 @@ async function run() {
   const sessionBindings = validateSessionNames(session);
 
   const trackResults = [];
+  let actualPredictionsOutputName = null;
   const trackInferenceTimes = [];
   const trackPreprocessingTimes = [];
   let totalPatchCount = 0;
@@ -260,8 +262,12 @@ async function run() {
           [sessionBindings.inputName]: inputTensor
         });
         inferenceMs += performance.now() - inferenceStart;
-        const predictionTensor = outputs?.[sessionBindings.predictionsOutputName];
-        const flatScores = readEffnetPredictionTensor(predictionTensor, prepared.patchCount, labels.length);
+        const predictionOutput = findEffnetPredictionOutput(outputs, prepared.patchCount);
+        if (actualPredictionsOutputName && actualPredictionsOutputName !== predictionOutput.name) {
+          throw new Error("El modelo cambió el nombre de su salida predictions durante la ejecución.");
+        }
+        actualPredictionsOutputName = predictionOutput.name;
+        const flatScores = readEffnetPredictionTensor(predictionOutput.tensor, prepared.patchCount, labels.length);
         segmentScores.push(averageEffnetPatchScores(flatScores, prepared.patchCount, labels.length));
         trackPatchCount += prepared.patchCount;
       }

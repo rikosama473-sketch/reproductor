@@ -127,6 +127,8 @@ export function averageEffnetSegments(segmentScores, labelCount = EFFNET_EXPECTE
 export function resolveEffnetSessionBindings(session) {
   const inputMetadata = Array.isArray(session?.inputMetadata) ? session.inputMetadata : [];
   const outputMetadata = Array.isArray(session?.outputMetadata) ? session.outputMetadata : [];
+  const inputNames = Array.isArray(session?.inputNames) ? session.inputNames : [];
+
   const inputCandidates = inputMetadata.filter(item =>
     item?.isTensor !== false &&
     Array.isArray(item?.shape) &&
@@ -134,6 +136,18 @@ export function resolveEffnetSessionBindings(session) {
     item.shape[1] === EFFNET_INPUT_FRAME_COUNT &&
     item.shape[2] === EFFNET_INPUT_MEL_BANDS
   );
+  let inputName = null;
+  let inputShape = null;
+  if (inputCandidates.length === 1 && inputCandidates[0].name) {
+    inputName = inputCandidates[0].name;
+    inputShape = [...inputCandidates[0].shape];
+  } else if (inputMetadata.length === 0 && inputNames.length === 1) {
+    // Some Node builds of ORT expose names but no metadata. The fixed [n,128,96]
+    // input tensor is still checked by the native session at run() time.
+    inputName = inputNames[0];
+    inputShape = ["runtime-validated", 128, 96];
+  }
+
   const predictionCandidates = outputMetadata.filter(item =>
     item?.isTensor !== false &&
     Array.isArray(item?.shape) &&
@@ -147,25 +161,48 @@ export function resolveEffnetSessionBindings(session) {
     item.shape[1] === 1280
   );
 
-  if (inputCandidates.length !== 1 || !inputCandidates[0].name) {
+  if (!inputName) {
     throw new Error(
-      "El ONNX debe exponer exactamente una entrada tensor con forma [n,128,96]. " +
-      "Entradas reales: " + JSON.stringify(inputMetadata) + "."
+      "El ONNX debe exponer una entrada [n,128,96] o un único nombre de entrada cuando la metadata de runtime no esté disponible. " +
+      "Nombres: " + JSON.stringify(inputNames) + "; metadata: " + JSON.stringify(inputMetadata) + "."
     );
   }
-  if (predictionCandidates.length !== 1 || !predictionCandidates[0].name) {
-    throw new Error(
-      "El ONNX debe exponer exactamente una salida tensor con forma [n,400]. " +
-      "Salidas reales: " + JSON.stringify(outputMetadata) + "."
-    );
+  if (predictionCandidates.length > 1) {
+    throw new Error("El ONNX expone más de una salida compatible con [n,400]: " +
+      JSON.stringify(predictionCandidates) + ".");
   }
 
   return {
-    inputName: inputCandidates[0].name,
-    predictionsOutputName: predictionCandidates[0].name,
+    inputName,
+    predictionsOutputName: predictionCandidates.length === 1 ? predictionCandidates[0].name : null,
     embeddingsOutputName: embeddingCandidates.length === 1 ? embeddingCandidates[0].name : null,
-    inputShape: [...inputCandidates[0].shape],
-    predictionsShape: [...predictionCandidates[0].shape],
-    outputNames: outputMetadata.map(item => item?.name).filter(Boolean)
+    inputShape,
+    predictionsShape: predictionCandidates.length === 1 ? [...predictionCandidates[0].shape] : null,
+    outputNames: Array.isArray(session?.outputNames) ? [...session.outputNames] : []
   };
+}
+
+export function findEffnetPredictionOutput(outputs, expectedPatchCount) {
+  if (!outputs || typeof outputs !== "object" || Array.isArray(outputs)) {
+    throw new TypeError("ONNX Runtime must return a named output map.");
+  }
+  const matches = Object.entries(outputs).filter(([, tensor]) =>
+    Array.isArray(tensor?.dims) &&
+    tensor.dims.length === 2 &&
+    tensor.dims[0] === expectedPatchCount &&
+    tensor.dims[1] === EFFNET_EXPECTED_LABEL_COUNT &&
+    ArrayBuffer.isView(tensor.data) &&
+    tensor.data.length === expectedPatchCount * EFFNET_EXPECTED_LABEL_COUNT
+  );
+  if (matches.length !== 1) {
+    throw new Error(
+      "Se esperaba exactamente una salida ONNX con forma [" +
+      expectedPatchCount + ",400]; salidas recibidas: " +
+      JSON.stringify(Object.fromEntries(Object.entries(outputs).map(([name, tensor]) => [
+        name,
+        { dims: tensor?.dims, type: tensor?.type }
+      ]))) + "."
+    );
+  }
+  return { name: matches[0][0], tensor: matches[0][1] };
 }

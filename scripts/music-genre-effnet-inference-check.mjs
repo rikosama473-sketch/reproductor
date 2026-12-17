@@ -4,6 +4,7 @@ import {
   EFFNET_EXPECTED_LABEL_COUNT,
   averageEffnetPatchScores,
   averageEffnetSegments,
+  findEffnetPredictionOutput,
   readEffnetPredictionTensor,
   resolveEffnetSessionBindings,
   validateEffnetModelMetadata
@@ -87,4 +88,26 @@ assert.throws(() => resolveEffnetSessionBindings({
   inputMetadata: [{ name: "bad", isTensor: true, type: "float32", shape: ["batch", 128, 64] }],
   outputMetadata: [{ name: "out", isTensor: true, type: "float32", shape: ["batch", 400] }]
 }), /exactamente una entrada/);
+
+
+
+const actualInputOnlySession = resolveEffnetSessionBindings({
+  inputNames: ["melspectrogram"],
+  inputMetadata: [],
+  outputNames: ["PartitionedCall:0", "PartitionedCall:1"],
+  outputMetadata: []
+});
+assert.equal(actualInputOnlySession.inputName, "melspectrogram");
+assert.equal(actualInputOnlySession.predictionsOutputName, null);
+
+const outputsByRuntimeName = {
+  "PartitionedCall:0": { dims: [1, 400], data: new Float32Array(400).fill(0.25) },
+  "PartitionedCall:1": { dims: [1, 1280], data: new Float32Array(1280).fill(0.5) }
+};
+const predictionOutput = findEffnetPredictionOutput(outputsByRuntimeName, 1);
+assert.equal(predictionOutput.name, "PartitionedCall:0");
+assert.equal(readEffnetPredictionTensor(predictionOutput.tensor, 1).length, 400);
+assert.throws(() => findEffnetPredictionOutput({
+  output: { dims: [1, 1280], data: new Float32Array(1280) }
+}, 1), /exactamente una salida/);
 

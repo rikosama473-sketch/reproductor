@@ -5,6 +5,7 @@ import { performance } from "node:perf_hooks";
 import * as ort from "onnxruntime-node";
 import {
   EFFNET_EXPECTED_LABEL_COUNT,
+  findEffnetPredictionOutput,
   readEffnetPredictionTensor,
   resolveEffnetSessionBindings,
   validateEffnetModelMetadata
@@ -103,12 +104,13 @@ async function run() {
       [sessionBindings.inputName]: inputTensor
     });
     const inferenceMs = performance.now() - inferenceStart;
-    const predictionTensor = outputs?.[sessionBindings.predictionsOutputName];
-    const scores = readEffnetPredictionTensor(predictionTensor, 1, EFFNET_EXPECTED_LABEL_COUNT);
+    const predictionOutput = findEffnetPredictionOutput(outputs, 1);
+    const scores = readEffnetPredictionTensor(predictionOutput.tensor, 1, EFFNET_EXPECTED_LABEL_COUNT);
 
     console.log("EffNet ONNX runtime smoke test passed.");
     console.log("Model: " + metadata.name + " (" + parsed.labels.length + " labels).");
-    console.log("Input/output: " + sessionBindings.inputName + " " + JSON.stringify(sessionBindings.inputShape) + " -> " + sessionBindings.predictionsOutputName + " " + JSON.stringify(sessionBindings.predictionsShape) + ".");
+    console.log("Input: " + sessionBindings.inputName + " " + JSON.stringify(sessionBindings.inputShape) + ".");
+    console.log("Predictions output: " + predictionOutput.name + " [1,400].");
     console.log("CPU threads: intra-op=2, inter-op=1.");
     console.log("Model load: " + modelLoadMs.toFixed(2) + " ms.");
     console.log("One synthetic patch inference: " + inferenceMs.toFixed(2) + " ms.");
