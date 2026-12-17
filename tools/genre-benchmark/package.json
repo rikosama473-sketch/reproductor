@@ -12,9 +12,13 @@
     "evaluate:multilabel": "node evaluate-multilabel.mjs",
     "check:multilabel": "node ../../scripts/music-genre-multilabel-check.mjs",
     "compare:effnet-reference": "node compare-effnet-reference.mjs",
-    "check:effnet-reference": "node ../../scripts/music-genre-effnet-reference-check.mjs"
+    "check:effnet-reference": "node ../../scripts/music-genre-effnet-reference-check.mjs",
+    "infer:effnet": "node infer-effnet.mjs",
+    "check:effnet-inference": "node ../../scripts/music-genre-effnet-inference-check.mjs",
+    "smoke:effnet-runtime": "node effnet-runtime-smoke.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "3.7.2"
-  }
+  },
+  "description": "Development-only local genre and EffNet benchmark tools"
 }

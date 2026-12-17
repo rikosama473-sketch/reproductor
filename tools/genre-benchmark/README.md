@@ -199,3 +199,37 @@ El workflow `.github/workflows/effnet-preprocessing-parity.yml` instala una rued
 
 El workflow instala Essentia 2.1b6.dev1438 únicamente en CI. La biblioteca no se incorpora al binario ni al instalador de Ritmo; los archivos de la aplicación no dependen de ella. La comparación sintética valida el cálculo de características, no la precisión del clasificador musical.
 
+
+
+## Inferencia ONNX local para Discogs-EffNet (laboratorio, sin pesos incluidos)
+
+Se añadió un adaptador experimental separado del clasificador de diez géneros de Ritmo. Lee un manifiesto local de WAV, un ONNX y la metadata oficial de Essentia que el usuario haya descargado previamente. No descarga el modelo, no consulta APIs, no sube audio y no incorpora el ONNX en la app ni en el instalador.
+
+### Preparar los archivos
+
+1. Descarga de una fuente autorizada el modelo \`discogs-effnet-bsdynamic-1.onnx\` y su metadata JSON oficial. La metadata contiene las 400 etiquetas y los nombres/forma de las entradas y salidas.
+2. Guarda ambos archivos fuera del repositorio; por ejemplo, \`D:/Ritmo-EffNet-Test/model/\`.
+3. Copia \`manifest.effnet.example.json\` a una carpeta de datos local. Coloca los WAV dentro de \`audio/\` y registra etiquetas esperadas revisadas por una persona, \`artistKey\` seudónimo y derechos de cada pista.
+4. No mezcles artistas entre los splits validation y test. El manifiesto de ejemplo usa una sola pista ilustrativa; no es un conjunto de evaluación ni aporta una medida de precisión.
+
+### Ejecutar en Windows
+
+Requiere Node.js 22 o posterior. Desde la raíz del repositorio:
+
+\`\`\`powershell
+npm --prefix tools/genre-benchmark install --no-audit --no-fund
+npm --prefix tools/genre-benchmark run infer:effnet -- --manifest "D:/Ritmo-EffNet-Test/manifest.json" --model "D:/Ritmo-EffNet-Test/model/discogs-effnet-bsdynamic-1.onnx" --metadata "D:/Ritmo-EffNet-Test/model/discogs-effnet-bsdynamic-1.json"
+\`\`\`
+
+El programa valida las 400 clases y la metadata de forma de entrada/salida, lee WAV PCM16 mono/estéreo local, convierte canales a mono y toma hasta dos segmentos distribuidos de hasta 12 segundos (misma política de ventanas que el benchmark actual). Genera parches MusiCNN 128×96 con hop62 y ejecuta el ONNX sobre CPU, con dos hilos intra-op y uno inter-op.
+
+La agregación está fijada y documentada: promedio aritmético de scores entre parches dentro de cada segmento; después promedio aritmético entre segmentos con el mismo peso para cada segmento. El JSON guarda todos los 400 scores por pista y queda listo para el evaluador multi-etiqueta:
+
+\`\`\`powershell
+npm --prefix tools/genre-benchmark run evaluate:multilabel -- --input "D:/Ritmo-EffNet-Test/manifest.json.predictions.json" --thresholds 0.25,0.5 --top-k 3,5
+\`\`\`
+
+El output conserva el split validation/test, SHA-256 del ONNX (como revision), runtime, CPU/hilos, tamaño del modelo, patches por pista, latencia, tiempo de preprocesado y RSS máximo observado después de cada pista. Este RSS no es un perfilador de picos instantáneos. Los scores sigmoid no son probabilidades calibradas.
+
+**Límites actuales:** la inferencia es un adaptador de laboratorio y no está conectada al reproductor. La licencia CC BY-NC-SA 4.0 del modelo sigue requiriendo autorización/compatibilidad con el uso real de Ritmo. No copies el ONNX a la app ni al instalador sin resolverlo. La prueba unitaria del adaptador valida la metadata y agregación sintética, no mide la exactitud musical; esa medición requiere una colección autorizada con etiquetas humanas de validation/test.
+

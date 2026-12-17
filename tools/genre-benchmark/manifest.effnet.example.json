@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "datasetName": "Colección local autorizada",
+  "split": "validation",
+  "tracks": [
+    {
+      "id": "clip-001",
+      "file": "audio/clip-001.wav",
+      "artistKey": "artist-001",
+      "expectedLabels": [
+        "Latin---Cumbia"
+      ],
+      "rights": {
+        "basis": "owned",
+        "reference": "Grabación propia"
+      }
+    }
+  ]
+}

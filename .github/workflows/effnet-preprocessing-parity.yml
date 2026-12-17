@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "tools/genre-benchmark/effnet-preprocess.mjs"
+      - "tools/genre-benchmark/effnet-inference.mjs"
+      - "tools/genre-benchmark/infer-effnet.mjs"
+      - "tools/genre-benchmark/effnet-runtime-smoke.mjs"
+      - "scripts/music-genre-effnet-inference-check.mjs"
       - "tools/genre-benchmark/effnet-reference.mjs"
       - "tools/genre-benchmark/compare-effnet-reference.mjs"
       - "tools/genre-benchmark/export-essentia-reference.py"
@@ -14,6 +18,10 @@ on:
   pull_request:
     paths:
       - "tools/genre-benchmark/effnet-preprocess.mjs"
+      - "tools/genre-benchmark/effnet-inference.mjs"
+      - "tools/genre-benchmark/infer-effnet.mjs"
+      - "tools/genre-benchmark/effnet-runtime-smoke.mjs"
+      - "scripts/music-genre-effnet-inference-check.mjs"
       - "tools/genre-benchmark/effnet-reference.mjs"
       - "tools/genre-benchmark/compare-effnet-reference.mjs"
       - "tools/genre-benchmark/export-essentia-reference.py"
@@ -75,8 +83,32 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Install the pinned local genre benchmark runtime
+        run: npm install --prefix tools/genre-benchmark --no-audit --no-fund
+
+
+
+      - name: Download official Discogs-EffNet model and metadata temporarily
+        run: |
+          set -euo pipefail
+          model="$RUNNER_TEMP/discogs-effnet-bsdynamic-1.onnx"
+          metadata="$RUNNER_TEMP/discogs-effnet-bsdynamic-1.json"
+          curl --fail --location --retry 3 --output "$model" "https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bsdynamic-1.onnx"
+          curl --fail --location --retry 3 --output "$metadata" "https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bsdynamic-1.json"
+          test -s "$model"
+          test -s "$metadata"
+
+      - name: Execute the official ONNX with synthetic audio on CPU
+        run: |
+          node tools/genre-benchmark/effnet-runtime-smoke.mjs \
+            --model "$RUNNER_TEMP/discogs-effnet-bsdynamic-1.onnx" \
+            --metadata "$RUNNER_TEMP/discogs-effnet-bsdynamic-1.json"
+
       - name: Verify centered-frame regression tests
         run: node scripts/music-genre-effnet-preprocess-check.mjs
+
+      - name: Verify EffNet inference metadata and aggregation
+        run: node scripts/music-genre-effnet-inference-check.mjs
 
       - name: Upload numeric comparison reports
         uses: actions/upload-artifact@v4
