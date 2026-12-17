@@ -205,3 +205,11 @@ Referencia oficial de metadata: https://essentia.upf.edu/models/feature-extracto
 
 
 La ejecución ONNX local del adaptador usa `onnxruntime-node` 1.21.0, solo dentro de `tools/genre-benchmark`; no se incorpora a la app ni al instalador.
+
+
+## Smoke end-to-end del CLI ONNX (17 de diciembre de 2026)
+
+Además del smoke del grafo ONNX, el workflow de paridad ejecuta ahora \`infer-effnet.mjs\` de punta a punta con un WAV PCM16 sintético de 3 segundos: valida manifiesto/rutas, decodifica el WAV, reutiliza el extractor de ventanas, genera el parche 128×96, ejecuta el modelo oficial y valida que el JSON resultante contenga los 400 scores sigmoid.
+
+La pista sintética usa \`expectedLabels: []\`, porque no existe una etiqueta musical humana para una señal fabricada. El evaluador multi-etiqueta sigue rechazando pistas sin etiquetas esperadas; por tanto, no se puede confundir esta prueba de pipeline con una medición de accuracy. El WAV, ONNX, metadata y JSON de predicciones permanecen en el directorio temporal de CI, sin artifacts.
+

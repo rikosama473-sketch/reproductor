@@ -21,6 +21,7 @@ const syntaxChecks = [
   "tools/genre-benchmark/effnet-inference.mjs",
   "tools/genre-benchmark/infer-effnet.mjs",
   "tools/genre-benchmark/effnet-runtime-smoke.mjs",
+  "scripts/music-genre-effnet-report-check.mjs",
   "tools/genre-benchmark/compare-effnet-reference.mjs",
   "tools/genre-benchmark/evaluate.mjs",
   "tools/genre-benchmark/evaluate-multilabel.mjs",

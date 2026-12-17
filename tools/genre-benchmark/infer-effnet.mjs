@@ -113,8 +113,8 @@ function validateManifest(manifest, labels) {
     if (typeof track.artistKey !== "string" || !track.artistKey.trim()) {
       errors.push(prefix + ".artistKey seudónimo es obligatorio.");
     }
-    if (!Array.isArray(track.expectedLabels) || track.expectedLabels.length === 0) {
-      errors.push(prefix + ".expectedLabels debe contener etiquetas revisadas por una persona.");
+    if (!Array.isArray(track.expectedLabels)) {
+      errors.push(prefix + ".expectedLabels debe ser una lista; puede estar vacía solo para inferencia sin evaluación.");
     } else {
       const expected = track.expectedLabels;
       if (expected.some(label => typeof label !== "string" || !labels.includes(label))) {

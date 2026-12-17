@@ -231,8 +231,11 @@ npm --prefix tools/genre-benchmark run evaluate:multilabel -- --input "D:/Ritmo-
 
 El output conserva el split validation/test, SHA-256 del ONNX (como revision), runtime, CPU/hilos, tamaño del modelo, patches por pista, latencia, tiempo de preprocesado y RSS máximo observado después de cada pista. Este RSS no es un perfilador de picos instantáneos. Los scores sigmoid no son probabilidades calibradas.
 
-**Límites actuales:** la inferencia es un adaptador de laboratorio y no está conectada al reproductor. La licencia CC BY-NC-SA 4.0 del modelo sigue requiriendo autorización/compatibilidad con el uso real de Ritmo. No copies el ONNX a la app ni al instalador sin resolverlo. La prueba unitaria del adaptador valida la metadata y agregación sintética, no mide la exactitud musical; esa medición requiere una colección autorizada con etiquetas humanas de validation/test.
+**Límites actuales:** la inferencia es un adaptador de laboratorio y no está conectada al reproductor. El evaluador multi-etiqueta rechaza las pistas sin `expectedLabels`, por lo que la inferencia sin etiquetas solo sirve para inspeccionar predicciones y medir rendimiento, no para medir precisión. La licencia CC BY-NC-SA 4.0 del modelo sigue requiriendo autorización/compatibilidad con el uso real de Ritmo. No copies el ONNX a la app ni al instalador sin resolverlo. La prueba unitaria del adaptador valida la metadata y agregación sintética, no mide la exactitud musical; esa medición requiere una colección autorizada con etiquetas humanas de validation/test.
 
 
 
 El adaptador ONNX usa `onnxruntime-node` 1.21.0 como dependencia de desarrollo fijada; no añade el runtime nativo al paquete de la aplicación Ritmo.
+
+
+El workflow de CI también ejecuta el CLI completo sobre un WAV sintético de tres segundos: decodifica la pista, prepara los segmentos, llama al ONNX real y comprueba que el informe contiene 400 scores. La pista CI usa \`expectedLabels: []\` y el checker impide que se trate como verdad de terreno. El audio, modelo y JSON de predicciones permanecen en el directorio temporal del runner y no se publican como artefactos.
