@@ -77,7 +77,7 @@ def main():
         validFrameThresholdRatio=CONFIG["validFrameThresholdRatio"]
     )
     for frame in frame_generator:
-        bands = np.asarray(extractor(frame).bands, dtype=np.float32)
+        bands = np.asarray(extractor(frame), dtype=np.float32)
         if bands.shape != (CONFIG["melBands"],):
             raise ValueError("Essentia returned an unexpected mel-band shape: " + str(bands.shape))
         if not np.isfinite(bands).all():
