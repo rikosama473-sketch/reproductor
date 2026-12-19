@@ -121,6 +121,24 @@ El informe incluye:
 No trates los scores sigmoid como probabilidades calibradas. mAP no usa un umbral; F1 sí. No elijas un umbral mirando el conjunto final test. Con 400 estilos, una métrica agregada no sustituye la revisión de soporte y falsos positivos de cada etiqueta.
 
 
+### Auditoría automática de separación validation/test
+
+Antes de calcular o comparar métricas, ejecuta esta auditoría con los dos documentos de predicciones:
+
+```powershell
+npm --prefix tools/genre-benchmark run audit:splits -- --validation "D:/Ritmo-EffNet-Test/validation.predictions.json" --test "D:/Ritmo-EffNet-Test/test.predictions.json"
+```
+
+El control comprueba que ambos archivos sean válidos y correspondan al mismo dataset, al mismo identificador/revisión del modelo y al mismo vocabulario de etiquetas (incluido el orden). También rechaza cualquier `artistKey` o ID de pista presente en ambos splits. Los `artistKey` deben ser seudónimos estables: usa el mismo código para un artista en todo el conjunto, sin incluir nombres reales.
+
+La auditoría no calcula precisión ni modifica los JSON; solo informa cantidades de pistas/artistas y bloquea el proceso si encuentra una fuga o una configuración incompatible. Mantén `validation` para elegir umbrales y reserva `test` para una evaluación final sin reajustes. Que los artistas estén separados reduce una fuente importante de fuga, pero no garantiza por sí solo que no existan duplicados de audio o grabaciones relacionadas.
+
+Comprobación automatizada:
+
+```powershell
+npm --prefix tools/genre-benchmark run check:split-audit
+```
+
 ## Preprocesamiento local candidato para Discogs-EffNet
 
 Se añadió un preprocesador de desarrollo, sin dependencia de Essentia y sin incluir el modelo. Recibe muestras **mono Float32/Float64 ya remuestreadas a 16 kHz** y produce un tensor ONNX de forma `[patches, 128, 96]`.
