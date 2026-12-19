@@ -1,4 +1,4 @@
-const CACHE_NAME = "ritmo-shell-v117";
+const CACHE_NAME = "ritmo-shell-v118";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,6 +7,8 @@ const APP_SHELL = [
   "./src/concurrent-map.js",
   "./src/library-search.js",
   "./src/library-filters.js",
+  "./src/lyrics.js",
+  "./src/playback-rate.js",
   "./src/native-track-metadata.js",
   "./src/native-track-scan.js",
   "./src/storage.js",
