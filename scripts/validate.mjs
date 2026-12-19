@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 const syntaxChecks = [
   "src/app.js",
+  "src/lyrics.js",
+  "src/playback-rate.js",
   "src/concurrent-map.js",
   "src/library-search.js",
   "src/library-filters.js",
@@ -123,6 +125,8 @@ const regressionSuites = [
   "scripts/music-genre-classifier-check.mjs",
   "scripts/music-genre-evaluation-check.mjs",
   "scripts/music-genre-multilabel-check.mjs",
+  "scripts/lyrics-check.mjs",
+  "scripts/playback-rate-check.mjs",
   "scripts/music-genre-split-audit-check.mjs",
   "scripts/music-genre-effnet-preprocess-check.mjs",
   "scripts/music-genre-effnet-reference-check.mjs",
