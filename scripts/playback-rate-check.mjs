@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { PLAYBACK_RATES, formatPlaybackRate, nextPlaybackRate, normalizePlaybackRate } from "../src/playback-rate.js";
 
 assert.equal(normalizePlaybackRate(1), 1);
-assert.equal(normalizePlaybackRate(1.18), 1.1);
+assert.equal(normalizePlaybackRate(1.14), 1.1);
 assert.equal(normalizePlaybackRate(1.22), 1.25);
 assert.equal(normalizePlaybackRate("invalid"), 1);
 assert.equal(normalizePlaybackRate(Infinity), 1);
