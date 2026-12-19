@@ -12,6 +12,7 @@
     "evaluate:multilabel": "node evaluate-multilabel.mjs",
     "audit:splits": "node audit-splits.mjs",
     "check:multilabel": "node ../../scripts/music-genre-multilabel-check.mjs",
+    "check:split-audit": "node ../../scripts/music-genre-split-audit-check.mjs",
     "compare:effnet-reference": "node compare-effnet-reference.mjs",
     "check:effnet-reference": "node ../../scripts/music-genre-effnet-reference-check.mjs",
     "infer:effnet": "node infer-effnet.mjs",
